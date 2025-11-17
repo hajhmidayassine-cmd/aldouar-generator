@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Douar - Générateur de Cartes</title>
+    <style>
+        :root {
+            --primary-color: #4a7c59;
+            --secondary-color: #d4a574;
+            --accent-color: #c44536;
+            --background-color: #f5f5dc;
+            --text-color: #333;
+            --water-color: #6b8c9e;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            padding: 15px;
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-top: env(safe-area-inset-top);
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 1rem;
+            text-align: center;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+        }
+
+        header h1 {
+            font-size: clamp(1.4rem, 5vw, 1.8rem);
+            margin-bottom: 0.3rem;
+        }
+
+        header p {
+            font-size: clamp(0.9rem, 3vw, 1rem);
+            opacity: 0.9;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            gap: 15px;
+            flex-direction: column;
+        }
+
+        .board-container {
+            flex: 2;
+            position: relative;
+            background-color: var(--water-color);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.15);
+            min-height: 50vh;
+            max-height: 60vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: pan-x pan-y;
+        }
+
+        .controls-container {
+            flex: 1;
+            background-color: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .hex {
+            position: absolute;
+            width: 60px;
+            height: 69px;
+            background-size: cover;
+            background-position: center;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.7);
+            font-weight: 600;
+            font-size: 10px;
+        }
+
+        .number-token {
+            width: 18px;
+            height: 18px;
+            background-color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: black;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            border: 2px solid #d4a574;
+            font-size: 8px;
+            margin-bottom: 1px;
+        }
+
+        .hex-name {
+            font-size: 6px;
+            margin-top: 1px;
+            text-align: center;
+            line-height: 1;
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        button {
+            padding: 14px 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            font-size: 16px;
+            min-height: 50px;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        button:active {
+            background-color: #3a6b48;
+            transform: scale(0.98);
+        }
+
+        .map-info {
+            background-color: #f9f9f9;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 8px;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .map-info h3 {
+            margin-bottom: 8px;
+            color: var(--primary-color);
+            font-size: 1rem;
+        }
+
+        .resource-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px solid #eee;
+            font-size: 0.9rem;
+        }
+
+        .player-selection {
+            background-color: #e8f5e8;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+            border: 1px dashed var(--primary-color);
+        }
+
+        .player-selection h3 {
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+
+        .player-options {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .player-btn {
+            flex: 1;
+            padding: 12px 8px;
+            background-color: #f0f0f0;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .player-btn.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        .player-btn:active {
+            border-color: var(--primary-color);
+        }
+
+        .options {
+            background-color: #fff8e1;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+            border: 1px dashed var(--accent-color);
+        }
+
+        .options h3 {
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            cursor: pointer;
+            padding: 10px;
+            border-radius: 6px;
+            transition: background-color 0.2s;
+            font-size: 0.9rem;
+            line-height: 1.3;
+        }
+
+        .checkbox-label:active {
+            background-color: rgba(212, 165, 116, 0.1);
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .option-description {
+            font-size: 0.8rem;
+            color: #666;
+            margin-left: 30px;
+            margin-top: 2px;
+            line-height: 1.2;
+        }
+
+        footer {
+            background-color: var(--primary-color);
+            color: white;
+            text-align: center;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.8rem;
+        }
+
+        /* Media Queries pour différents écrans */
+        @media (min-width: 768px) {
+            .container {
+                flex-direction: row;
+            }
+            .board-container {
+                min-height: 70vh;
+                max-height: none;
+            }
+            .hex {
+                width: 75px;
+                height: 87px;
+            }
+        }
+
+        @media (max-width: 375px) {
+            body {
+                padding: 10px;
+            }
+            .hex {
+                width: 55px;
+                height: 63px;
+            }
+            button {
+                padding: 12px 10px;
+                font-size: 15px;
+                min-height: 46px;
+            }
+        }
+
+        /* Support pour les encoches et zones sûres */
+        @supports(padding: max(0px)) {
+            body {
+                padding-left: max(15px, env(safe-area-inset-left));
+                padding-right: max(15px, env(safe-area-inset-right));
+            }
+        }
+
+        /* Animation pour le feedback tactile */
+        @keyframes buttonPress {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+
+        button:active, .player-btn:active {
+            animation: buttonPress 0.1s ease;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Douar - Générateur de Cartes</h1>
+        <p>Créez des cartes équilibrées pour vos parties de plateau</p>
+    </header>
+    <div class="container">
+        <div class="board-container" id="game-board">
+            <!-- Les hexagones seront générés ici par JavaScript -->
+        </div>
+        <div class="controls-container">
+            <div class="player-selection">
+                <h3>Nombre de Joueurs</h3>
+                <div class="player-options">
+                    <div class="player-btn active" data-players="4">4 Joueurs</div>
+                    <div class="player-btn" data-players="6">5-6 Joueurs</div>
+                </div>
+                <div class="option-description">
+                    Layout: <span id="layout-info">3/4/5/4/3 (19 hexagones)</span>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button id="shuffle-map">Mélanger la Carte</button>
+                <button id="random-numbers">Nombres Aléatoires</button>
+                <button id="save-map">Sauvegarder</button>
+                <button id="load-map">Charger</button>
+            </div>
+            
+            <div class="options">
+                <h3>Options de Placement</h3>
+                <p style="font-size: 0.85rem; color: #666; margin-bottom: 8px;">
+                    Choisissez les règles à appliquer lors du mélange :
+                </p>
+                <div class="checkbox-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="prevent-six-eight">
+                        Empêcher les nombres 6 et 8 d'être adjacents
+                    </label>
+                    <div class="option-description">
+                        Évite que les nombres les plus probables (6 et 8) soient côte à côte
+                    </div>
+
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="prevent-same-numbers">
+                        Empêcher les mêmes nombres d'être adjacents
+                    </label>
+                    <div class="option-description">
+                        Évite que deux hexagones avec le même nombre soient voisins
+                    </div>
+                </div>
+            </div>
+            
+            <div class="map-info">
+                <h3>Information de la Carte</h3>
+                <div class="resource-stats" id="resource-stats">
+                    <!-- Les statistiques seront peuplées par JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer>
+        <p>Douar - Générateur de cartes pour jeux de plateau | Utilise vos images personnalisées</p>
+    </footer>
+    <script>
+        // ===== Configuration du plateau =====
+        const boardConfig = {
+            hexWidth: 60,
+            hexHeight: 69,
+            resources4Players: {
+                standard: [
+                    'water', 'water', 'water', 'water',
+                    'gold', 'gold', 'gold',
+                    'camel', 'camel', 'camel', 'camel',
+                    'wheat', 'wheat', 'wheat', 'wheat',
+                    'olive', 'olive', 'olive',
+                    'desert'
+                ],
+                numbers: [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11]
+            },
+            resources6Players: {
+                standard: [
+                    'water', 'water', 'water', 'water', 'water', 'water',
+                    'gold', 'gold', 'gold', 'gold', 'gold',
+                    'camel', 'camel', 'camel', 'camel', 'camel', 'camel',
+                    'wheat', 'wheat', 'wheat', 'wheat', 'wheat', 'wheat',
+                    'olive', 'olive', 'olive', 'olive', 'olive',
+                    'desert', 'desert'
+                ],
+                // 28 nombres pour 28 hexagones non-désert (30 total - 2 déserts = 28)
+                numbers: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12]
+            },
+            // Utilisation de vos images PNG personnalisées
+            hexImages: {
+                water: 'images/water.png',
+                gold: 'images/gold.png',
+                camel: 'images/camel.png',
+                wheat: 'images/wheat.png',
+                olive: 'images/olive.png',
+                desert: 'images/desert.png'
+            }
+        };
+
+        let currentMap = {
+            resources: [],
+            numbers: [],
+            playerCount: 4
+        };
+
+        // ===== POSITIONS DES HEXAGONES =====
+        const hexPositions4Players = [
+            // Rangée 1: 3 hexagones
+            { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
+            // Rangée 2: 4 hexagones (décalés)
+            { x: -0.5, y: 1 }, { x: 0.5, y: 1 }, { x: 1.5, y: 1 }, { x: 2.5, y: 1 },
+            // Rangée 3: 5 hexagones
+            { x: -1, y: 2 }, { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 },
+            // Rangée 4: 4 hexagones (décalés)
+            { x: -0.5, y: 3 }, { x: 0.5, y: 3 }, { x: 1.5, y: 3 }, { x: 2.5, y: 3 },
+            // Rangée 5: 3 hexagones
+            { x: 0, y: 4 }, { x: 1, y: 4 }, { x: 2, y: 4 }
+        ];
+
+        // Layout 3/4/5/6/5/4/3 avec TOUS les 30 hexagones
+        const hexPositions6Players = [
+            // Rangée 1: 3 hexagones
+            { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
+            // Rangée 2: 4 hexagones (décalés)
+            { x: -0.5, y: 1 }, { x: 0.5, y: 1 }, { x: 1.5, y: 1 }, { x: 2.5, y: 1 },
+            // Rangée 3: 5 hexagones
+            { x: -1, y: 2 }, { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 },
+            // Rangée 4: 6 hexagones (décalés)
+            { x: -1.5, y: 3 }, { x: -0.5, y: 3 }, { x: 0.5, y: 3 }, { x: 1.5, y: 3 }, { x: 2.5, y: 3 }, { x: 3.5, y: 3 },
+            // Rangée 5: 5 hexagones
+            { x: -1, y: 4 }, { x: 0, y: 4 }, { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 3, y: 4 },
+            // Rangée 6: 4 hexagones (décalés)
+            { x: -0.5, y: 5 }, { x: 0.5, y: 5 }, { x: 1.5, y: 5 }, { x: 2.5, y: 5 },
+            // Rangée 7: 3 hexagones
+            { x: 0, y: 6 }, { x: 1, y: 6 }, { x: 2, y: 6 }
+        ];
+
+        function initBoard() {
+            document.getElementById('prevent-six-eight').checked = false;
+            document.getElementById('prevent-same-numbers').checked = false;
+            setupPlayerSelection();
+            shuffleMap();
+            
+            // Prévenir le zoom sur double-tap
+            document.addEventListener('touchstart', function(event) {
+                if (event.touches.length > 1) {
+                    event.preventDefault();
+                }
+            }, { passive: false });
+        }
+
+        function setupPlayerSelection() {
+            const playerButtons = document.querySelectorAll('.player-btn');
+            playerButtons.forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    playerButtons.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    currentMap.playerCount = parseInt(this.dataset.players);
+                    
+                    const layoutInfo = document.getElementById('layout-info');
+                    if (currentMap.playerCount === 4) {
+                        layoutInfo.textContent = '3/4/5/4/3 (19 hexagones)';
+                    } else {
+                        layoutInfo.textContent = '3/4/5/6/5/4/3 (30 hexagones)';
+                    }
+                    
+                    shuffleMap();
+                });
+            });
+        }
+
+        function shuffleMap() {
+            if (currentMap.playerCount === 4) {
+                currentMap.resources = [...boardConfig.resources4Players.standard];
+                currentMap.numbers = [...boardConfig.resources4Players.numbers];
+            } else {
+                currentMap.resources = [...boardConfig.resources6Players.standard];
+                currentMap.numbers = [...boardConfig.resources6Players.numbers];
+            }
+            
+            shuffleArray(currentMap.resources);
+            
+            const preventSixEight = document.getElementById('prevent-six-eight').checked;
+            const preventSameNumbers = document.getElementById('prevent-same-numbers').checked;
+            
+            if (preventSixEight || preventSameNumbers) {
+                let validPlacement = false;
+                let attempts = 0;
+                const maxAttempts = 100;
+                
+                while (!validPlacement && attempts < maxAttempts) {
+                    shuffleArray(currentMap.numbers);
+                    validPlacement = validateNumberPlacement();
+                    attempts++;
+                }
+                
+                if (attempts >= maxAttempts) {
+                    alert("Impossible de trouver une disposition valide après " + maxAttempts + " tentatives.");
+                }
+            } else {
+                shuffleArray(currentMap.numbers);
+            }
+            
+            renderBoard();
+            updateResourceStats();
+        }
+
+        function validateNumberPlacement() {
+            const preventSixEight = document.getElementById('prevent-six-eight').checked;
+            const preventSameNumbers = document.getElementById('prevent-same-numbers').checked;
+            
+            if (!preventSixEight && !preventSameNumbers) {
+                return true;
+            }
+            
+            const hexPositions = currentMap.playerCount === 4 ? hexPositions4Players : hexPositions6Players;
+            
+            const desertIndices = [];
+            for (let i = 0; i < currentMap.resources.length; i++) {
+                if (currentMap.resources[i] === 'desert') {
+                    desertIndices.push(i);
+                }
+            }
+            
+            return true;
+        }
+
+        function getNumberForHex(hexIndex, desertIndices) {
+            let numberIndex = hexIndex;
+            for (const desertIndex of desertIndices) {
+                if (desertIndex < hexIndex) {
+                    numberIndex--;
+                }
+            }
+            return currentMap.numbers[numberIndex];
+        }
+
+        function randomizeNumbers() {
+            const preventSixEight = document.getElementById('prevent-six-eight').checked;
+            const preventSameNumbers = document.getElementById('prevent-same-numbers').checked;
+            
+            if (preventSixEight || preventSameNumbers) {
+                let validPlacement = false;
+                let attempts = 0;
+                const maxAttempts = 100;
+                
+                while (!validPlacement && attempts < maxAttempts) {
+                    shuffleArray(currentMap.numbers);
+                    validPlacement = validateNumberPlacement();
+                    attempts++;
+                }
+                
+                if (attempts >= maxAttempts) {
+                    alert("Impossible de trouver une disposition valide après " + maxAttempts + " tentatives.");
+                }
+            } else {
+                shuffleArray(currentMap.numbers);
+            }
+            
+            renderBoard();
+        }
+
+        function renderBoard() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            
+            const centerX = board.offsetWidth / 2;
+            const centerY = board.offsetHeight / 2;
+            const hexWidth = boardConfig.hexWidth;
+            const hexHeight = boardConfig.hexHeight;
+            const horizontalSpacing = hexWidth * 0.75;
+            const verticalSpacing = hexHeight * 0.57;
+
+            const hexPositions = currentMap.playerCount === 4 ? hexPositions4Players : hexPositions6Players;
+            
+            const desertIndices = [];
+            for (let i = 0; i < currentMap.resources.length; i++) {
+                if (currentMap.resources[i] === 'desert') {
+                    desertIndices.push(i);
+                }
+            }
+
+            hexPositions.forEach((pos, index) => {
+                if (index >= currentMap.resources.length) {
+                    return;
+                }
+                
+                const resourceType = currentMap.resources[index];
+                
+                let x, y;
+                if (currentMap.playerCount === 4) {
+                    x = centerX + (pos.x - 1) * horizontalSpacing;
+                    y = centerY + (pos.y - 2) * verticalSpacing;
+                } else {
+                    x = centerX + (pos.x - 1) * horizontalSpacing;
+                    y = centerY + (pos.y - 3) * verticalSpacing;
+                }
+                
+                const hex = document.createElement('div');
+                hex.className = 'hex';
+                hex.style.left = `${x}px`;
+                hex.style.top = `${y}px`;
+                hex.style.backgroundImage = `url('${boardConfig.hexImages[resourceType]}')`;
+                
+                if (resourceType !== 'desert') {
+                    const numberToken = document.createElement('div');
+                    numberToken.className = 'number-token';
+                    
+                    let numberIndex = index;
+                    for (const desertIndex of desertIndices) {
+                        if (desertIndex < index) {
+                            numberIndex--;
+                        }
+                    }
+                    
+                    if (numberIndex >= 0 && numberIndex < currentMap.numbers.length) {
+                        numberToken.textContent = currentMap.numbers[numberIndex];
+                    } else {
+                        numberToken.textContent = '?';
+                    }
+                    hex.appendChild(numberToken);
+                }
+                
+                const hexName = document.createElement('div');
+                hexName.className = 'hex-name';
+                hexName.textContent = resourceType.charAt(0).toUpperCase() + resourceType.slice(1);
+                hex.appendChild(hexName);
+                
+                board.appendChild(hex);
+            });
+        }
+
+        function updateResourceStats() {
+            const statsContainer = document.getElementById('resource-stats');
+            const counts = {
+                water: 0,
+                gold: 0,
+                camel: 0,
+                wheat: 0,
+                olive: 0,
+                desert: 0
+            };
+            
+            currentMap.resources.forEach(resource => {
+                counts[resource]++;
+            });
+            
+            statsContainer.innerHTML = '';
+            
+            for (const [resource, count] of Object.entries(counts)) {
+                const statItem = document.createElement('div');
+                statItem.className = 'stat-item';
+                
+                const resourceName = document.createElement('span');
+                resourceName.textContent = resource.charAt(0).toUpperCase() + resource.slice(1);
+                
+                const resourceCount = document.createElement('span');
+                resourceCount.textContent = count;
+                
+                statItem.appendChild(resourceName);
+                statItem.appendChild(resourceCount);
+                statsContainer.appendChild(statItem);
+            }
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function saveMap() {
+            const mapToSave = {
+                ...currentMap,
+                playerCount: currentMap.playerCount
+            };
+            localStorage.setItem('douarSavedMap', JSON.stringify(mapToSave));
+            alert('Carte sauvegardée avec succès!');
+        }
+
+        function loadMap() {
+            const savedMap = localStorage.getItem('douarSavedMap');
+            if (savedMap) {
+                const loadedMap = JSON.parse(savedMap);
+                currentMap = loadedMap;
+                
+                const playerButtons = document.querySelectorAll('.player-btn');
+                playerButtons.forEach(btn => {
+                    btn.classList.remove('active');
+                    if (parseInt(btn.dataset.players) === currentMap.playerCount) {
+                        btn.classList.add('active');
+                    }
+                });
+                
+                const layoutInfo = document.getElementById('layout-info');
+                if (currentMap.playerCount === 4) {
+                    layoutInfo.textContent = '3/4/5/4/3 (19 hexagones)';
+                } else {
+                    layoutInfo.textContent = '3/4/5/6/5/4/3 (30 hexagones)';
+                }
+                
+                renderBoard();
+                updateResourceStats();
+                alert('Carte chargée avec succès!');
+            } else {
+                alert('Aucune carte sauvegardée trouvée!');
+            }
+        }
+
+        // Initialisation
+        window.addEventListener('load', initBoard);
+        document.getElementById('shuffle-map').addEventListener('click', shuffleMap);
+        document.getElementById('random-numbers').addEventListener('click', randomizeNumbers);
+        document.getElementById('save-map').addEventListener('click', saveMap);
+        document.getElementById('load-map').addEventListener('click', loadMap);
+    </script>
+</body>
+</html>
